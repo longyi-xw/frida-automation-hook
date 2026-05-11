@@ -1,0 +1,13 @@
+node_modules
+out
+dist
+release
+.pnpm-store
+.idea
+.vscode
+.DS_Store
+*.log
+*.tsbuildinfo
+coverage
+.env.local
+.env.*.local
