@@ -17,6 +17,9 @@ import type {
 import { IPC_CHANNELS } from '@shared/types'
 
 const hookApi: HookApi = {
+  app: {
+    version: (): Promise<string> => ipcRenderer.invoke(IPC_CHANNELS.appVersion)
+  },
   env: {
     detect: (): Promise<EnvDetectResult> => ipcRenderer.invoke(IPC_CHANNELS.envDetect),
     install: (target: InstallTarget, options: InstallOptions = {}): Promise<EnvDetectResult> =>

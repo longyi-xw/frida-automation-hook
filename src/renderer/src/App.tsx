@@ -137,6 +137,11 @@ export function App(): JSX.Element {
   const [fridaConfirm, setFridaConfirm] = useState(false)
   const [consoleHeight, setConsoleHeight] = useState(260)
   const [consoleCollapsed, setConsoleCollapsed] = useState(false)
+  const [appVersion, setAppVersion] = useState<string>()
+
+  useEffect(() => {
+    void window.hookApi.app.version().then(setAppVersion)
+  }, [])
 
   useEffect(() => {
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings))
@@ -373,7 +378,7 @@ export function App(): JSX.Element {
 
   return (
     <div className="app-shell">
-      <TopBar selectedDevice={selectedDevice} />
+      <TopBar selectedDevice={selectedDevice} appVersion={appVersion} />
       <div className="workspace">
         <Sidebar
           page={page}
@@ -536,11 +541,17 @@ export function App(): JSX.Element {
   )
 }
 
-function TopBar({ selectedDevice }: { selectedDevice?: DeviceInfo }): JSX.Element {
+function TopBar({
+  selectedDevice,
+  appVersion
+}: {
+  selectedDevice?: DeviceInfo
+  appVersion?: string
+}): JSX.Element {
   return (
     <div className="topbar">
       <div className="topbar-leading" aria-hidden="true" />
-      <div className="app-title">Frida Hook GUI · v0.4.2</div>
+      <div className="app-title">Frida Hook GUI{appVersion ? ` · v${appVersion}` : ''}</div>
       <button className="device-pill">
         <span className={`status-dot ${selectedDevice?.state === 'online' ? 'green' : ''}`} />
         {selectedDevice?.name ?? '未连接设备'}

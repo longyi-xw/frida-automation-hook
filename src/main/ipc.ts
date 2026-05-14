@@ -1,4 +1,4 @@
-import { dialog, ipcMain } from 'electron'
+import { app, dialog, ipcMain } from 'electron'
 import { IPC_CHANNELS, type CleanupTarget, type HookStartRequest, type InstallTarget, type WifiConnectRequest } from '@shared/types'
 import type { BrowserWindow } from 'electron'
 import type { DeviceService } from './services/deviceService'
@@ -21,6 +21,7 @@ export function registerIpc({ window, env, devices, hook, logs }: Services): voi
     }
   })
 
+  ipcMain.handle(IPC_CHANNELS.appVersion, () => app.getVersion())
   ipcMain.handle(IPC_CHANNELS.envDetect, () => env.detect())
   ipcMain.handle(IPC_CHANNELS.envInstall, (_event, target: InstallTarget, options = {}) =>
     env.install(target, options)

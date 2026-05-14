@@ -1,4 +1,5 @@
 export const IPC_CHANNELS = {
+  appVersion: 'app:version',
   envDetect: 'env:detect',
   envInstall: 'env:install',
   envCleanup: 'env:cleanup',
@@ -137,6 +138,9 @@ export interface WifiConnectRequest {
 export type Unsubscribe = () => void
 
 export interface HookApi {
+  app: {
+    version: () => Promise<string>
+  }
   env: {
     detect: () => Promise<EnvDetectResult>
     install: (target: InstallTarget, options?: InstallOptions) => Promise<EnvDetectResult>
