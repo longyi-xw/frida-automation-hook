@@ -1,4 +1,8 @@
 import https from 'node:https'
+import os from 'node:os'
+import path from 'node:path'
+import nodeProcess from 'node:process'
+import { dialog } from 'electron'
 import type {
   CleanupTarget,
   DependencyKey,
@@ -96,7 +100,21 @@ export class EnvironmentService {
     }
 
     if (target === 'adb') {
-      this.logs.append('WARN', 'env', 'ADB 建议通过 Android platform-tools 安装后加入 PATH')
+      if (nodeProcess.platform === 'win32') {
+        await this.installAdbWindows()
+      } else if (nodeProcess.platform === 'darwin') {
+        this.logs.append(
+          'WARN',
+          'env',
+          'macOS 建议使用 Homebrew 安装：brew install --cask android-platform-tools'
+        )
+      } else {
+        this.logs.append(
+          'WARN',
+          'env',
+          'Linux 请通过包管理器安装 android-tools-adb，或下载 Google platform-tools 后加入 PATH'
+        )
+      }
     }
 
     return this.detect()
@@ -264,6 +282,90 @@ export class EnvironmentService {
       state,
       version,
       message
+    }
+  }
+
+  private windowsAdbInstallDir(): string {
+    const localAppData =
+      nodeProcess.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local')
+    return path.join(localAppData, 'FridaHookGUI', 'platform-tools')
+  }
+
+  private async installAdbWindows(): Promise<void> {
+    const installDir = this.windowsAdbInstallDir()
+
+    const choice = await dialog.showMessageBox({
+      type: 'question',
+      title: '安装 Android Platform Tools',
+      message: '即将下载并安装 Android Platform Tools',
+      detail: [
+        '下载来源：dl.google.com/android/repository/platform-tools-latest-windows.zip',
+        `安装位置：${installDir}`,
+        '安装完成后会向用户级 PATH 追加该路径（无需管理员权限）。',
+        '继续安装？'
+      ].join('\n'),
+      buttons: ['取消', '继续安装'],
+      defaultId: 1,
+      cancelId: 0,
+      noLink: true
+    })
+
+    if (choice.response !== 1) {
+      this.logs.append('INFO', 'env', '已取消 Android Platform Tools 安装')
+      return
+    }
+
+    this.logs.append('INFO', 'env', `开始下载 Android Platform Tools 至 ${installDir}`)
+
+    const escapedDir = installDir.replace(/'/g, "''")
+    const script = [
+      "$ErrorActionPreference = 'Stop'",
+      `$installRoot = '${escapedDir}'`,
+      '$parent = Split-Path -Parent $installRoot',
+      "$zipPath = Join-Path $env:TEMP 'frida-hook-platform-tools.zip'",
+      "$extractRoot = Join-Path $env:TEMP ('frida-hook-pt-' + [Guid]::NewGuid().ToString())",
+      '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
+      "Write-Host 'downloading platform-tools-latest-windows.zip'",
+      "Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $zipPath -UseBasicParsing",
+      "Write-Host 'extracting archive'",
+      'if (-not (Test-Path $parent)) { New-Item -ItemType Directory -Path $parent | Out-Null }',
+      'if (Test-Path $extractRoot) { Remove-Item -Recurse -Force $extractRoot }',
+      'Expand-Archive -Path $zipPath -DestinationPath $extractRoot -Force',
+      'if (Test-Path $installRoot) { Remove-Item -Recurse -Force $installRoot }',
+      "Move-Item -Path (Join-Path $extractRoot 'platform-tools') -Destination $installRoot",
+      'Remove-Item -Recurse -Force $extractRoot -ErrorAction SilentlyContinue',
+      'Remove-Item $zipPath -Force -ErrorAction SilentlyContinue',
+      "$user = [Environment]::GetEnvironmentVariable('Path', 'User')",
+      '$has = $false',
+      "if ($user) { $has = ($user -split ';' | Where-Object { $_ -ieq $installRoot }).Count -gt 0 }",
+      'if (-not $has) {',
+      '  $newPath = if ($user) { "$user;$installRoot" } else { $installRoot }',
+      "  [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')",
+      "  Write-Host 'updated user PATH'",
+      '}',
+      'Write-Host "adb installed at $installRoot"'
+    ].join('\n')
+
+    // Pass via -EncodedCommand (UTF-16LE base64) to avoid quoting issues.
+    const encoded = Buffer.from(script, 'utf16le').toString('base64')
+
+    const result = await this.runner.capture(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      {
+        scope: 'env',
+        timeoutMs: 240000,
+        successLog:
+          'Android Platform Tools 安装完成；本工具已立即生效，新开终端会话同样可用',
+        errorLog:
+          'Android Platform Tools 下载或安装失败，请检查网络代理与 PowerShell 执行策略'
+      }
+    )
+
+    if (!result.ok) return
+
+    if (nodeProcess.env.PATH && !nodeProcess.env.PATH.includes(installDir)) {
+      nodeProcess.env.PATH = `${nodeProcess.env.PATH}${path.delimiter}${installDir}`
     }
   }
 }

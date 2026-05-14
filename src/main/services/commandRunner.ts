@@ -26,6 +26,7 @@ interface StreamOptions extends RunOptions {
 }
 
 const home = os.homedir()
+const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local')
 const extraPathParts = [
   '/opt/homebrew/bin',
   '/usr/local/bin',
@@ -35,7 +36,9 @@ const extraPathParts = [
   '/sbin',
   path.join(home, '.android-sdk-macosx/platform-tools'),
   path.join(home, 'Library/Python/3.9/bin'),
-  path.join(home, '.local/bin')
+  path.join(home, '.local/bin'),
+  // Windows: where installAdbWindows() places platform-tools
+  path.join(localAppData, 'FridaHookGUI', 'platform-tools')
 ]
 
 function buildEnv(extra?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
