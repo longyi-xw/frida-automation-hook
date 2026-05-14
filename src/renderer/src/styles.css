@@ -60,10 +60,15 @@
   box-sizing: border-box;
 }
 
+html {
+  height: 100%;
+}
+
 body {
   margin: 0;
+  height: 100vh;
   min-width: 1180px;
-  min-height: 760px;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
 }
